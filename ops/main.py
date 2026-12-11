@@ -178,15 +178,14 @@ async def remote_login(request: Request):
             reason = "bad_otp"
 
         if reason:
-            failed = acc["failed_count"] + 1
             conn.execute(
                 """
                 UPDATE remote_accounts
-                   SET failed_count = %s,
-                       locked_until = CASE WHEN %s >= %s THEN NOW() + make_interval(mins => %s) ELSE locked_until END
+                   SET failed_count = failed_count + 1,
+                       locked_until = CASE WHEN failed_count + 1 >= %s THEN NOW() + make_interval(mins => %s) ELSE locked_until END
                  WHERE account_id = %s
                 """,
-                (failed, failed, MAX_FAILURES, LOCK_MINUTES, acc["account_id"]),
+                (MAX_FAILURES, LOCK_MINUTES, acc["account_id"]),
             )
             record_access(conn, login_id, "failure", reason, ip)
             detail = "mfa_required" if reason == "otp_required" else "invalid_credentials"

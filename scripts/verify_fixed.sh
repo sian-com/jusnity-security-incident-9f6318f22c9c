@@ -190,10 +190,13 @@ if actual != expected:
     sys.exit(f"FAIL: access log mismatch\nexpected({len(expected)}): {expected}\nactual({len(actual)}): {actual}")
 if not all(r.get("source_ip") for r in rows):
     sys.exit("FAIL: source_ip missing in access log")
-secrets = ["Lab-Staff01-Pass", "Lab-Admin01-Pass", "Lab-Staff02-Pass", "Lab-Retired01-Pass", "Wrong-Pass", "whatever-pass", "maint\"", *sys.argv[2:]]
+secrets = ["Lab-Staff01-Pass", "Lab-Admin01-Pass", "Lab-Staff02-Pass", "Lab-Retired01-Pass", "Wrong-Pass", "whatever-pass", *sys.argv[2:]]
 for s in secrets:
     if s in raw:
         sys.exit(f"FAIL: secret value {s!r} leaked into remote_access_log")
+non_login = json.dumps([{k: v for k, v in r.items() if k != "login_id"} for r in rows], ensure_ascii=False)
+if "maint" in non_login:
+    sys.exit("FAIL: secret value 'maint' leaked into remote_access_log")
 print(f"PASS [2]: all {len(actual)} login attempts matched 1-to-1 in remote_access_log with source IP and no password/TOTP values.")
 PY
 
