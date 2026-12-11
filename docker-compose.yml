@@ -1,0 +1,36 @@
+name: jusnity-lab-d207-main
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab_ops
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: demo_pg_root_pass_change_me
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_ops"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  ops:
+    build: ./ops
+    environment:
+      DATABASE_URL: postgresql://ops_app:ops_app_demo_pass@db:5432/lab_ops
+    depends_on:
+      db:
+        condition: service_healthy
+    # 設定漏れ：入口（edge）を通らずに社内業務サーバーへ直接届く口がホスト側に開いたまま
+    ports:
+      - "127.0.0.1:${LAB_DIRECT_PORT:-24781}:8000"
+
+  edge:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./edge/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ops
+    ports:
+      - "127.0.0.1:${LAB_PORT:-24780}:8080"
